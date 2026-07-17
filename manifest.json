@@ -1,0 +1,33 @@
+{
+  "manifest_version": 3,
+  "name": "Phenocheck",
+  "version": "1.0.0",
+  "description": "Shows estimated human phenotypes for X.com users based on their declared location",
+  "permissions": ["storage", "cookies"],
+  "host_permissions": [
+    "https://x.com/*",
+    "https://twitter.com/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": ["https://x.com/*", "https://twitter.com/*"],
+      "js": ["data/data.js", "content.js"],
+      "css": ["content.css"],
+      "run_at": "document_idle"
+    }
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": ["images/phenotypes/*", "images/phenotypes/custom/*"],
+      "matches": ["https://x.com/*", "https://twitter.com/*"]
+    }
+  ],
+  "icons": {
+    "16": "images/icons/skull16.png",
+    "48": "images/icons/skull48.png",
+    "128": "images/icons/skull128.png"
+  }
+}
