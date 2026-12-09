@@ -1,0 +1,50 @@
+name: Release
+
+# Every bump on main is tagged vX.Y.Z by version.yml; each tag builds the package and
+# publishes it as a release (GitHub Releases or Gitea Releases).
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build
+        run: |
+          set -euo pipefail
+          mkdir -p dist build
+          # VERSION is the source of truth; stamp it into the packaged manifest.
+          python3 - <<'PY'
+          import json, os
+          m = json.load(open("manifest.json"))
+          m["version"] = os.environ["GITHUB_REF_NAME"].lstrip("v")
+          json.dump(m, open("build/manifest.json", "w"), indent=2)
+          PY
+          zip -qr "dist/phenocheck-${GITHUB_REF_NAME}.zip" background.js content.js content.css data images
+          (cd build && zip -q "../dist/phenocheck-${GITHUB_REF_NAME}.zip" manifest.json)
+
+      - name: Publish release
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag="$GITHUB_REF_NAME"
+          if [ "${GITEA_ACTIONS:-}" = true ]; then
+            api="$GITHUB_SERVER_URL/api/v1/repos/$GITHUB_REPOSITORY"
+            id=$(curl -fsS -X POST -H "Authorization: token $TOKEN" -H "Content-Type: application/json" \
+              "$api/releases" -d "{\"tag_name\":\"$tag\",\"name\":\"$tag\"}" | python3 -c 'import sys,json;print(json.load(sys.stdin)["id"])')
+            for f in dist/*; do
+              [ -f "$f" ] || continue
+              curl -fsS -X POST -H "Authorization: token $TOKEN" \
+                -F "attachment=@$f" "$api/releases/$id/assets?name=$(basename "$f")" >/dev/null
+            done
+          else
+            GH_TOKEN=$TOKEN gh release create "$tag" --title "$tag" --generate-notes dist/*
+          fi
